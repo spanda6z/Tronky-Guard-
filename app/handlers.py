@@ -200,7 +200,18 @@ async def captcha(q: CallbackQuery, bot: Bot):
 
 @router.message()
 async def guard(m: Message, bot: Bot):
-    if not m.from_user or m.from_user.is_bot or is_admin(m.from_user.id) or m.chat.type not in ("group", "supergroup"):
+    if not m.from_user or m.from_user.is_bot or m.chat.type not in ("group", "supergroup"):
+        return
+    # Never moderate messages sent by configured admins or Telegram group admins.
+    if is_admin(m.from_user.id):
+        return
+    try:
+        member = await bot.get_chat_member(m.chat.id, m.from_user.id)
+        if member.status in ("administrator", "creator"):
+            return
+    except Exception:
+        # Fail closed for moderation: if Telegram admin status cannot be checked,
+        # leave the message untouched rather than risk deleting an admin message.
         return
     if settings.captcha_enabled and m.from_user.id in pending:
         try: await m.delete()
